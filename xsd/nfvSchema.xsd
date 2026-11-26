@@ -21,6 +21,7 @@
 				<xsd:element ref="Connections" minOccurs="0"/>
 				<xsd:element ref="NetworkForwardingPaths" minOccurs="0" maxOccurs="1"/>
 				<xsd:element name="ParsingString" type="xsd:string" minOccurs="0" maxOccurs="1"/>
+				<xsd:element ref="Resilience" minOccurs="0" maxOccurs="1"/>
 			</xsd:sequence>
 		</xsd:complexType>		
 	    <xsd:key name="hostKey">
@@ -67,6 +68,28 @@
 	      <xsd:field xpath="@graph" />
 	    </xsd:keyref>
 	</xsd:element>
+	<xsd:element name="Resilience">
+		<xsd:complexType>
+			<xsd:attribute name="mode" type="ResilienceMode" use="optional" default="NONE"/>
+			<xsd:attribute name="k" type="xsd:int" use="optional" default="0"/>
+			<xsd:attribute name="budget" type="xsd:int" use="optional"/>
+			<xsd:attribute name="maxLevel" type="xsd:int" use="optional" default="2"/>
+			<xsd:attribute name="priority" type="ResiliencePriority" use="optional" default="LEX"/>
+		</xsd:complexType>
+	</xsd:element>
+	<xsd:simpleType name="ResilienceMode">
+		<xsd:restriction base="xsd:string">
+			<xsd:enumeration value="NONE"/>
+			<xsd:enumeration value="RESILIENCE_CONSTRAINED"/>
+			<xsd:enumeration value="RESOURCE_CONSTRAINED"/>
+		</xsd:restriction>
+	</xsd:simpleType>
+	<xsd:simpleType name="ResiliencePriority">
+		<xsd:restriction base="xsd:string">
+			<xsd:enumeration value="LEX"/>
+			<xsd:enumeration value="WEIGHTED"/>
+		</xsd:restriction>
+	</xsd:simpleType>
 	<xsd:element name="PropertyDefinition">
 		<xsd:complexType>
 			<xsd:sequence>
@@ -230,6 +253,7 @@
 				<xsd:attribute name="dst_port" type="xsd:string"/>
 				<xsd:attribute name="isSat" type="xsd:boolean"/>
 				<xsd:attribute name="body" type="xsd:string"/>
+				<xsd:attribute name="resilienceLevel" type="xsd:int" use="optional"/>
 	</xsd:complexType>
 	<xsd:complexType name="HTTPDefinition">
             <xsd:attribute name="url" type="xsd:string" />

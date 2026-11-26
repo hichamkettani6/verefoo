@@ -84,6 +84,11 @@
             <xsd:attribute name="id" type="xsd:long" use="optional" />
             <xsd:attribute name="name" type="xsd:string" use="required" />
             <xsd:attribute name="functional_type" type="functionalTypes" use="optional" />
+            <xsd:attribute name="fateClass" type="xsd:string" use="optional" />
+            <xsd:attribute name="implType" type="xsd:string" use="optional" />
+            <xsd:attribute name="deployDomain" type="xsd:string" use="optional" />
+            <xsd:attribute name="vulnClass" type="xsd:string" use="optional" />
+            <xsd:attribute name="controlDomain" type="xsd:string" use="optional" />
         </xsd:complexType>
         <xsd:unique name="uniqueNeighbourId">
             <xsd:selector xpath="neighbour" />
