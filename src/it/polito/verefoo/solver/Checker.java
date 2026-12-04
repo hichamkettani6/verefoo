@@ -28,6 +28,8 @@ import it.polito.verefoo.graph.FlowPathMF;
 import it.polito.verefoo.graph.MaximalFlow;
 import it.polito.verefoo.graph.SecurityRequirement;
 import it.polito.verefoo.utils.VerificationResult;
+import it.polito.verefoo.functions.PacketFilterMF;
+import it.polito.verefoo.resilience.ResilienceEncoder;
 
 
 /**
@@ -52,6 +54,8 @@ public class Checker {
 	private HashMap<String, AllocationNodeMF> allocationNodesMF;
 	private List<BoolExpr> constraintList;
 	private long timeChecker;
+	
+	private ResilienceEncoder resilienceEncoder;
 
 
 	/**
@@ -71,7 +75,7 @@ public class Checker {
 		Params p = ctx.mkParams();
 		p.add("maxsat_engine", ctx.mkSymbol("wmax"));
 		p.add("maxres.wmax", true  );
-		p.add("timeout", 1800000);
+		p.add("timeout", Integer.getInteger("verefoo.timeout", 1800000));
 		solver.setParameters(p);
 	}
 	
@@ -92,7 +96,7 @@ public class Checker {
 		Params p = ctx.mkParams();
 		p.add("maxsat_engine", ctx.mkSymbol("wmax"));
 		p.add("maxres.wmax", true  );
-		p.add("timeout", 1800000);
+		p.add("timeout", Integer.getInteger("verefoo.timeout", 1800000));
 		solver.setParameters(p);
 	}
 	
@@ -294,7 +298,75 @@ public class Checker {
 	public void addConstraintsMF() {
 		allocationNodesMF.values().forEach(node->node.addConstraints(solver));
 		constraintList.forEach(boolExpr->this.solver.Add(boolExpr));
+		// Resilience extension: hard constraints and resilience objectives are declared before
+		// VEREFOO's soft constraints, so that z3's lexicographic order optimizes resilience first.
+		if(resilienceEncoder != null)
+			resilienceEncoder.addTo(solver, verefooSoftWeightBoundMF());
 		nctxMF.addConstraints(solver);
+	}
+
+	/**
+	 * Two-stage resolution (-Dverefoo.staged=true). Stage 1 solves the problem with only the
+	 * firewall-count soft clauses (plus the resilience objectives, if any) and fixes the
+	 * resulting allocation. Stage 2 solves the full problem, with all of VEREFOO's soft
+	 * clauses, on that allocation. Since the placement weight dominates the rule-level weights,
+	 * the number of allocated firewalls is the same optimum as in the single-stage problem;
+	 * the rule-level objectives are optimized for the allocation chosen in stage 1 only.
+	 */
+	private VerificationResult stagedPropertyCheckMF() {
+		int timeout = Integer.getInteger("verefoo.timeout", 1800000);
+		long startTime = System.currentTimeMillis();
+		Optimize s1 = ctx.mkOptimize();
+		Params p1 = ctx.mkParams();
+		p1.add("maxsat_engine", ctx.mkSymbol("wmax"));
+		p1.add("maxres.wmax", true);
+		p1.add("timeout", timeout);
+		s1.setParameters(p1);
+		allocationNodesMF.values().forEach(node->node.addConstraints(s1));
+		constraintList.forEach(boolExpr->s1.Add(boolExpr));
+		if(resilienceEncoder != null)
+			resilienceEncoder.addTo(s1, verefooSoftWeightBoundMF());
+		nctxMF.addConstraints(s1, "placement");
+		Status st1 = s1.Check();
+		if(st1 != Status.SATISFIABLE) {
+			result = st1;
+			model = null;
+			timeChecker = System.currentTimeMillis() - startTime;
+			return new VerificationResult(ctx, result, nctxMF, assertions, model);
+		}
+		Model m1 = s1.getModel();
+		solver.Push();
+		Params p2 = ctx.mkParams();
+		p2.add("timeout", (int) Math.max(1000, timeout - (System.currentTimeMillis() - startTime)));
+		solver.setParameters(p2);
+		addConstraintsMF();
+		for(AllocationNodeMF n : allocationNodesMF.values())
+			if(n.getPlacedNF() instanceof PacketFilterMF && ((PacketFilterMF) n.getPlacedNF()).isAutoplace())
+				solver.Add(ctx.mkEq(n.getPlacedNF().getUsed(), m1.eval(n.getPlacedNF().getUsed(), true)));
+		result = solver.Check();
+		model = (result == Status.SATISFIABLE) ? solver.getModel() : null;
+		timeChecker = System.currentTimeMillis() - startTime;
+		System.out.println("staged checker time " + timeChecker);
+		solver.Pop();
+		return new VerificationResult(ctx, result, nctxMF, assertions, model);
+	}
+
+	public ResilienceEncoder getResilienceEncoder() {
+		return resilienceEncoder;
+	}
+	
+	public void setResilienceEncoder(ResilienceEncoder encoder) {
+		this.resilienceEncoder = encoder;
+	}
+	
+	public long verefooSoftWeightBoundMF() {
+		long w = 0;
+		w += (long) nctxMF.softConstrAutoPlace.size() * nctxMF.WAUTOPLACEMENT;
+		w += (long) nctxMF.softConstrAutoConf.size() * nctxMF.WAUTOCONF;
+		w += (long) nctxMF.softConstrProtoWildcard.size() * nctxMF.WPROTOWILDCARD;
+		w += (long) nctxMF.softConstrPorts.size() * nctxMF.WPORTS;
+		w += (long) nctxMF.softConstrWildcard.size() * Math.max(0, nctxMF.WIPWILDCARD);
+		return w;
 	}
 	
 	/**
@@ -302,6 +374,8 @@ public class Checker {
 	 * @return
 	 */
 	public VerificationResult propertyCheckMF(){
+		if(Boolean.getBoolean("verefoo.staged"))
+			return stagedPropertyCheckMF();
 		solver.Push();
 		addConstraintsMF();
 		  long startTime = System.currentTimeMillis();

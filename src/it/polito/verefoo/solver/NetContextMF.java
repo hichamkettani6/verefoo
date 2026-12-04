@@ -74,16 +74,27 @@ public class NetContextMF extends NetContext {
      * Main Methods of NetContextMF class
      */
 
-    
-    /**
-     * This methods adds hard and soft constraints inside the z3 solver
-     * @param solver it is the z3 solver
-     */
+
     protected void addConstraints(Optimize solver) {
+    	addConstraints(solver, System.getProperty("verefoo.softs", "all"));
+    }
+
+    /**
+     * This methods adds hard and soft constraints inside the z3 solver, choosing which soft constraints are declared
+     * @param solver it is the z3 solver
+     * @param softs it is the type of soft constraints to be added
+     */
+    protected void addConstraints(Optimize solver, String softs) {
     	setAddressMappings();
         BoolExpr[] constr = new BoolExpr[constraints.size()];
         solver.Add(constraints.toArray(constr));
         
+        if (softs.equals("none"))
+            return;
+        if (softs.equals("placement")) {
+            softConstrAutoPlace.forEach(t->solver.AssertSoft(t._1, WAUTOPLACEMENT, t._2));
+            return;
+        }
         softConstrWildcard.forEach(t->solver.AssertSoft(t._1, WIPWILDCARD, t._2));
         softConstrProtoWildcard.forEach(t->solver.AssertSoft(t._1, WPROTOWILDCARD, t._2));
        

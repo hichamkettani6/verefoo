@@ -131,6 +131,7 @@ public class VerefooNormalizer {
 		newP.setPOP3Definition(p.getPOP3Definition());
 		newP.setSrc(p.getSrc());
 		newP.setSrcPort(p.getSrcPort());
+		newP.setResilienceLevel(p.getResilienceLevel());
 		return newP;
 	}
 

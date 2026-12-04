@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<NFV xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/nfvSchema.xsd">
+  <graphs>
+    <graph id="0">
+      <node functional_type="WEBCLIENT" name="10.0.0.1">
+        <neighbour name="40.0.0.1"/>
+        <configuration name="confA"><webclient nameWebServer="30.0.0.1"/></configuration>
+      </node>
+      <node functional_type="WEBCLIENT" name="10.0.0.2">
+        <neighbour name="40.0.0.1"/>
+        <configuration name="confB"><webclient nameWebServer="30.0.0.1"/></configuration>
+      </node>
+      <node functional_type="FORWARDER" name="40.0.0.1">
+        <neighbour name="10.0.0.1"/><neighbour name="10.0.0.2"/>
+        <neighbour name="50.0.0.1"/><neighbour name="50.0.0.3"/>
+        <configuration name="fwdIn"><forwarder><name>Forwarder</name></forwarder></configuration>
+      </node>
+      <node name="50.0.0.1" implType="iptables" deployDomain="zone-1">
+        <neighbour name="40.0.0.1"/><neighbour name="50.0.0.2"/>
+      </node>
+      <node name="50.0.0.2" implType="ebpf" deployDomain="zone-2">
+        <neighbour name="50.0.0.1"/><neighbour name="40.0.0.2"/>
+      </node>
+      <node name="50.0.0.3" implType="nftables" deployDomain="zone-3">
+        <neighbour name="40.0.0.1"/><neighbour name="50.0.0.4"/>
+      </node>
+      <node name="50.0.0.4" implType="hwfilter" deployDomain="zone-4">
+        <neighbour name="50.0.0.3"/><neighbour name="40.0.0.2"/>
+      </node>
+      <node functional_type="FORWARDER" name="40.0.0.2">
+        <neighbour name="50.0.0.2"/><neighbour name="50.0.0.4"/><neighbour name="30.0.0.1"/>
+        <configuration name="fwdOut"><forwarder><name>Forwarder</name></forwarder></configuration>
+      </node>
+      <node functional_type="WEBSERVER" name="30.0.0.1">
+        <neighbour name="40.0.0.2"/>
+        <configuration name="confS"><webserver><name>30.0.0.1</name></webserver></configuration>
+      </node>
+    </graph>
+  </graphs>
+  <Constraints>
+    <NodeConstraints/>
+    <LinkConstraints/>
+  </Constraints>
+  <PropertyDefinition>
+    <Property graph="0" name="ReachabilityProperty" src="10.0.0.1" dst="30.0.0.1" resilienceLevel="1"/>
+    <Property graph="0" name="IsolationProperty" src="10.0.0.2" dst="30.0.0.1" resilienceLevel="1"/>
+  </PropertyDefinition>
+  <ParsingString></ParsingString>
+  <Resilience mode="RESILIENCE_CONSTRAINED" k="0"/>
+</NFV>

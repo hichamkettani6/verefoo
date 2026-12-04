@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.Collections;
 import com.microsoft.z3.Context;
+import com.microsoft.z3.Model; 
 
 import it.polito.verefoo.allocation.AllocationManager;
 import it.polito.verefoo.allocation.AllocationNode;
@@ -44,6 +45,11 @@ import it.polito.verefoo.functions.Forwarder;
 import it.polito.verefoo.functions.PacketFilterAP;
 import it.polito.verefoo.graph.MaximalFlow;
 import it.polito.verefoo.graph.Traffic;
+import it.polito.verefoo.resilience.FateLabelling;
+import it.polito.verefoo.resilience.ResilienceConfig;
+import it.polito.verefoo.resilience.ResilienceEncoder;
+import it.polito.verefoo.resilience.ResilienceEvaluator;
+import it.polito.verefoo.resilience.ResilienceReport;
 
 /**
  * 
@@ -88,6 +94,10 @@ public class VerefooProxy {
 
 	int maximalFlowId = 0;
 
+	/* Resilience extension */
+	private ResilienceConfig resilienceConfig = new ResilienceConfig();
+	private FateLabelling fateLabelling;
+
 	/**
 	 * Public constructor for the Verefoo proxy service it executes according to the algorithm chosen
 	 * 
@@ -103,6 +113,15 @@ public class VerefooProxy {
 	 */
 	public VerefooProxy(Graph graph, Hosts hosts, Connections conns, Constraints constraints, List<Property> prop,
 			List<Path> paths,String algo) throws BadGraphError {
+		this(graph, hosts, conns, constraints, prop, paths, algo, null);
+	}
+
+	public VerefooProxy(Graph graph, Hosts hosts, Connections conns, Constraints constraints, List<Property> prop,
+			List<Path> paths,String algo, ResilienceConfig resilience) throws BadGraphError {
+		this.resilienceConfig = resilience == null ? new ResilienceConfig() : resilience;
+		if(this.resilienceConfig.isActive() && !"MF".equals(algo))
+			throw new BadGraphError("The resilience extension is implemented for the MF algorithm only",
+					EType.INVALID_PROPERTY_DEFINITION);
 
 		// Determine what algorithm to be executed
 		this.AlgoUsed = algo;
@@ -227,8 +246,45 @@ public class VerefooProxy {
 		 check = new Checker(ctx, nctxMF, allocationNodesMF);
 		 formalizeRequirementsMF();
 	
+		 // fate labelling of the enforcement points and (k,phi) constraints
+		 fateLabelling = FateLabelling.build(allocationNodesMF.values());
+		 if(resilienceConfig.isActive()) {
+			ResilienceEncoder encoder = new ResilienceEncoder(ctx, nctxMF, resilienceConfig, fateLabelling,
+				securityRequirements.values(), allocationNodesMF.values());
+			encoder.build();
+			check.setResilienceEncoder(encoder);
+		 }
+
 		}
 
+	}
+	
+	public ResilienceConfig getResilienceConfig() {
+		return resilienceConfig;
+	}
+	
+	public FateLabelling getFateLabelling() {
+		return fateLabelling;
+	}
+	
+	// Computes the resilience metrics of the configuration in the given model
+	public ResilienceReport evaluateResilience(Model model) {
+		return evaluateResilience(model, fateLabelling);
+	}
+	
+	public ResilienceReport evaluateResilience(Model model, FateLabelling labelling) {
+		ResilienceEvaluator ev = new ResilienceEvaluator(ctx, model, nctxMF, resilienceConfig, labelling,
+			securityRequirements.values(), allocationNodesMF.values());
+		ResilienceReport rep = ev.evaluate();
+		ResilienceEncoder encoder = check.getResilienceEncoder();
+		if(encoder != null) {
+			rep.nAuxPredicates = encoder.getNAuxPredicates();
+			rep.nDisjointnessClauses = encoder.getNDisjointnessClauses();
+			rep.encodingNote = encoder.getPriorityNote() + "; aux predicates="
+				+ encoder.getNAuxPredicates() + ", disjointness clauses="
+				+ encoder.getNDisjointnessClauses();
+		}
+		return rep;
 	}
 	
 	/**

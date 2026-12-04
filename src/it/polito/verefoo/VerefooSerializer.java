@@ -17,6 +17,10 @@ import it.polito.verefoo.translator.Translator;
 import it.polito.verefoo.utils.TestResults;
 import it.polito.verefoo.utils.VerificationResult;
 
+import it.polito.verefoo.resilience.FateLabelling;
+import it.polito.verefoo.resilience.ResilienceConfig;
+import it.polito.verefoo.resilience.ResilienceReport;
+
 /**
  * This class separates the Verefoo classes implementation from the actual input
  */
@@ -29,6 +33,11 @@ public class VerefooSerializer {
 	private Boolean REACT = false;
 	int time = 0;
 	VerificationResult res;
+
+	/* Resilience extension */
+	private ResilienceConfig resilienceConfig;
+	private ResilienceReport resilienceReport;
+	private ResilienceReport evaluationReport;
 	
 	public int getTime() {
 		return time;
@@ -47,8 +56,14 @@ public class VerefooSerializer {
 	 * @param root the NFV element received as input
 	 */
 	public VerefooSerializer(NFV root,String algo) {
+		this(root, algo, (ResilienceConfig) null);
+	}
+
+	
+	public VerefooSerializer(NFV root,String algo, ResilienceConfig resilience) {
 		this.nfv = root;
 		this.AlgoUsed = algo;
+		this.resilienceConfig = resilience != null ? resilience : ResilienceConfig.fromNFV(root);
 		AllocationGraphGenerator agg = new AllocationGraphGenerator(root);
 		root = agg.getAllocationGraph();
 		VerefooNormalizer norm = new VerefooNormalizer(root);
@@ -82,6 +97,13 @@ public class VerefooSerializer {
 				time =  (int) res.getTime(); 
 				
 				if (res.result != Status.UNSATISFIABLE && res.result != Status.UNKNOWN) {
+					// Resilience metrics of the computed configuration
+					if(AlgoUsed.equals("MF")) {
+						resilienceReport = test.evaluateResilience(res.model);
+						if(resilienceConfig.getEvaluationLabels() != null)
+							evaluationReport = test.evaluateResilience(res.model,
+								FateLabelling.fromMap(resilienceConfig.getEvaluationLabels(), test.getAllocationNodesMF().values()));
+					}
 					// Execute Translator according to algorithm chosen
 					if(AlgoUsed.equals("AP")) 
 					 t = new Translator(res.model.toString(), root, g, test.getAllocationNodesAP(), test.getTrafficFlowsMapAP(), test.getNetworkAtomicPredicates());
@@ -227,6 +249,15 @@ public class VerefooSerializer {
 	
 	public TestResults getTestTimeResults() {
 		return testResults;
+	}
+
+
+	public ResilienceReport getEvaluationReport() {
+		return evaluationReport;
+	}
+	
+	public ResilienceReport getResilienceReport() {
+		return resilienceReport;
 	}
 
 	
