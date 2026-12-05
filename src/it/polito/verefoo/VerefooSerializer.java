@@ -82,7 +82,7 @@ public class VerefooSerializer {
 					throw new BadGraphError("No property defined for the Graph " + g.getId(),
 							EType.INVALID_PROPERTY_DEFINITION);
 				VerefooProxy test = new VerefooProxy(g, root.getHosts(), root.getConnections(), root.getConstraints(),
-						prop, paths, AlgoUsed);
+						prop, paths, AlgoUsed, resilienceConfig);
 				testResults = test.getTestTimeResults();
 				long beginAll = System.currentTimeMillis();
 				

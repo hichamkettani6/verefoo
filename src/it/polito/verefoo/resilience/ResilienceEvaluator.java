@@ -290,7 +290,8 @@ public class ResilienceEvaluator {
 			rr.type = sr.getOriginalProperty().getName().value();
 			rr.src = sr.getOriginalProperty().getSrc();
 			rr.dst = sr.getOriginalProperty().getDst();
-			rr.requestedLevel = config.levelFor(sr.getOriginalProperty());
+			rr.requestedLevel = config.getMode() == ResilienceConfig.Mode.RESOURCE_CONSTRAINED
+				? ResilienceReport.NO_LEVEL : config.levelFor(sr.getOriginalProperty());
 			rr.nCandidateFlows = flows.get(sr).size();
 			rr.nominallySatisfied = satisfiedUnder(sr, new HashSet<>());
 			rr.metric = isIsolation(sr) ? fcer(sr) : fcpr(sr);

@@ -20,6 +20,7 @@ public class ResilienceReport {
 	public int nAuxPredicates = 0;
 	public int nDisjointnessClauses = 0;
 	public String encodingNote = "";
+	public static final int NO_LEVEL = -1;
     
     public static class RequirementResult {
 		public int id;
@@ -47,8 +48,8 @@ public class ResilienceReport {
 		sb.append("allocated firewalls (").append(allocatedFirewalls.size()).append("): ").append(allocatedFirewalls).append('\n');
 		sb.append(String.format("%-4s %-28s %-12s %-12s %3s %6s %6s %6s%n", "id", "type", "src", "dst", "k_r", "flows", "metric", "exact"));
 		for (RequirementResult r : requirements)
-			sb.append(String.format("%-4d %-28s %-12s %-12s %3d %6d %6s %6s%n", r.id, r.type, r.src, r.dst,
-				r.requestedLevel, r.nCandidateFlows, fmt(r.metric), fmt(r.exactLevel)));
+			sb.append(String.format("%-4d %-28s %-12s %-12s %3s %6d %6s %6s%n", r.id, r.type, r.src, r.dst,
+				r.requestedLevel == NO_LEVEL ? "-" : Integer.toString(r.requestedLevel), r.nCandidateFlows, fmt(r.metric), fmt(r.exactLevel)));
 		sb.append("CLR = ").append(fmt(clr)).append("  (exact: ").append(fmt(clrExact)).append(")\n");
 		sb.append("rho_C(j): ");
 		for (Map.Entry<Integer, Double> e : rho.entrySet())
