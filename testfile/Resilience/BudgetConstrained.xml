@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<NFV xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../xsd/nfvSchema.xsd">
+  <graphs>
+    <graph id="0">
+      <!-- clients -->
+      <node functional_type="WEBCLIENT" name="10.0.0.1">
+        <neighbour name="40.0.0.1"/>
+        <configuration name="confC1"><webclient nameWebServer="30.0.0.1"/></configuration>
+      </node>
+      <node functional_type="WEBCLIENT" name="10.0.0.2">
+        <neighbour name="40.0.0.1"/>
+        <configuration name="confC2"><webclient nameWebServer="30.0.0.1"/></configuration>
+      </node>
+      <node functional_type="WEBCLIENT" name="10.0.0.3">
+        <neighbour name="40.0.0.1"/>
+        <configuration name="confC3"><webclient nameWebServer="30.0.0.2"/></configuration>
+      </node>
+      <node functional_type="WEBCLIENT" name="10.0.0.4">
+        <neighbour name="40.0.0.1"/>
+        <configuration name="confC4"><webclient nameWebServer="30.0.0.2"/></configuration>
+      </node>
+      <!-- ingress forwarder -->
+      <node functional_type="FORWARDER" name="40.0.0.1">
+        <neighbour name="10.0.0.1"/><neighbour name="10.0.0.2"/>
+        <neighbour name="10.0.0.3"/><neighbour name="10.0.0.4"/>
+        <neighbour name="50.0.1.1"/><neighbour name="50.0.2.1"/><neighbour name="50.0.3.1"/>
+        <configuration name="fwdIn"><forwarder><name>Forwarder</name></forwarder></configuration>
+      </node>
+      <!-- branch A: two places -->
+      <node name="50.0.1.1" implType="iptables" deployDomain="zone-1">
+        <neighbour name="40.0.0.1"/><neighbour name="50.0.1.2"/>
+      </node>
+      <node name="50.0.1.2" implType="ebpf" deployDomain="zone-2">
+        <neighbour name="50.0.1.1"/><neighbour name="40.0.0.2"/>
+      </node>
+      <!-- branch B: three places -->
+      <node name="50.0.2.1" implType="nftables" deployDomain="zone-3">
+        <neighbour name="40.0.0.1"/><neighbour name="50.0.2.2"/>
+      </node>
+      <node name="50.0.2.2" implType="iptables" deployDomain="zone-4">
+        <neighbour name="50.0.2.1"/><neighbour name="50.0.2.3"/>
+      </node>
+      <node name="50.0.2.3" fateClass="hw-rack7">
+        <neighbour name="50.0.2.2"/><neighbour name="40.0.0.2"/>
+      </node>
+      <!-- branch C: two places -->
+      <node name="50.0.3.1" implType="pf" deployDomain="zone-2">
+        <neighbour name="40.0.0.1"/><neighbour name="50.0.3.2"/>
+      </node>
+      <node name="50.0.3.2">
+        <neighbour name="50.0.3.1"/><neighbour name="40.0.0.2"/>
+      </node>
+      <!-- egress forwarder -->
+      <node functional_type="FORWARDER" name="40.0.0.2">
+        <neighbour name="50.0.1.2"/><neighbour name="50.0.2.3"/><neighbour name="50.0.3.2"/>
+        <neighbour name="30.0.0.1"/><neighbour name="30.0.0.2"/>
+        <configuration name="fwdOut"><forwarder><name>Forwarder</name></forwarder></configuration>
+      </node>
+      <!-- servers -->
+      <node functional_type="WEBSERVER" name="30.0.0.1">
+        <neighbour name="40.0.0.2"/>
+        <configuration name="confS1"><webserver><name>30.0.0.1</name></webserver></configuration>
+      </node>
+      <node functional_type="WEBSERVER" name="30.0.0.2">
+        <neighbour name="40.0.0.2"/>
+        <configuration name="confS2"><webserver><name>30.0.0.2</name></webserver></configuration>
+      </node>
+    </graph>
+  </graphs>
+  <Constraints>
+    <NodeConstraints/>
+    <LinkConstraints/>
+  </Constraints>
+  <PropertyDefinition>
+    <Property graph="0" name="ReachabilityProperty" src="10.0.0.1" dst="30.0.0.1"/>
+    <Property graph="0" name="IsolationProperty" src="10.0.0.2" dst="30.0.0.1"/>
+    <Property graph="0" name="CompleteReachabilityProperty" src="10.0.0.3" dst="30.0.0.2"/>
+    <Property graph="0" name="IsolationProperty" src="10.0.0.4" dst="30.0.0.2"/>
+  </PropertyDefinition>
+  <ParsingString></ParsingString>
+  <Resilience mode="RESOURCE_CONSTRAINED" budget="5" maxLevel="2"/>
+</NFV>
